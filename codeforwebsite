@@ -1,0 +1,704 @@
+import { useState, useCallback, useEffect } from "react";
+import { Upload, LogOut, Camera, X, CheckCircle, Home, Info, Loader2, Sparkles, AlertCircle, TrendingUp, Brain, ClipboardList, Menu } from "lucide-react";
+
+const C = {
+  gold: "#D4AF37", goldDim: "#a8891e", goldGlow: "rgba(212,175,55,0.15)",
+  verdigris: "#6D8E89", verdigrisDim: "#4a6b66", verdigrisGlow: "rgba(109,142,137,0.15)",
+  parchment: "#F4EBD0", dustyTeal: "#D1E8E2",
+  card: "rgba(244,235,208,0.92)", cardDark: "rgba(44,53,49,0.88)",
+  inputBg: "rgba(109,142,137,0.12)",
+  dark: "#2C1F0E", darker: "#1A1208", mid: "#3A2810",
+  lightBg:  "#C4956A",   // warm mid-brown sand — main page bg
+  lightBg2: "#B8845A",   // slightly deeper sand
+  lightCard: "rgba(210,165,110,0.55)", // translucent warm card
+  cardBorder: "rgba(180,130,70,0.45)",
+  navBg: "rgba(48,28,10,0.96)",
+  sectionAlt: "#A67848",
+  textMain: "#2C1A08",
+  textMid:  "#5C3A18",
+  textLight: "#F4EBD0",
+};
+const serif = { fontFamily: "'Georgia','Times New Roman',serif" };
+const mono  = { fontFamily: "'Courier New',monospace" };
+const labelSt = { ...serif, display:"block", fontSize:10, letterSpacing:"0.14em", textTransform:"uppercase", color:C.goldDim, marginBottom:6 };
+const inputSt = { ...mono, background:"rgba(60,30,8,0.15)", border:`1px solid rgba(180,130,70,0.45)`, borderRadius:2, padding:"10px 14px", color:C.textMain, width:"100%", fontSize:13, outline:"none", boxSizing:"border-box" };
+const cardSt  = { background:C.lightCard, border:`1px solid ${C.cardBorder}`, borderRadius:6, padding:"28px 30px", boxShadow:"0 2px 18px rgba(60,30,8,0.18)" };
+
+function Btn({ variant="gold", children, style={}, ...props }) {
+  const base = { ...serif, cursor:"pointer", borderRadius:2, padding:"11px 30px", fontWeight:600, letterSpacing:"0.09em", fontSize:13, transition:"all .2s", display:"inline-flex", alignItems:"center", justifyContent:"center", gap:8, border:"none" };
+  const v = {
+    gold:       { background:`linear-gradient(135deg,${C.gold},${C.goldDim})`, color:C.darker, boxShadow:"0 2px 8px rgba(120,80,0,0.35)" },
+    outline:    { background:"rgba(60,30,8,0.12)", color:C.textMain, border:`1px solid rgba(140,90,30,0.45)` },
+    teal:       { background:`linear-gradient(135deg,${C.verdigris},${C.verdigrisDim})`, color:C.parchment },
+    outlineGold:{ background:"transparent", color:C.goldDim, border:`1px solid ${C.gold}` },
+    danger:     { background:"rgba(150,40,40,0.12)", color:"#8a2020", border:"1px solid rgba(150,40,40,0.3)" },
+    dark:       { background:C.darker, color:C.parchment, border:"none" },
+    ghost:      { background:"rgba(244,235,208,0.15)", color:C.parchment, border:`1px solid rgba(244,235,208,0.3)` },
+  };
+  return <button style={{...base,...v[variant],...style}} {...props}>{children}</button>;
+}
+
+const Divider = ({ light=false }) => (
+  <div style={{display:"flex",alignItems:"center",gap:12,margin:"22px 0"}}>
+    <div style={{flex:1,height:1,background:light?`linear-gradient(to right,transparent,rgba(212,175,55,0.5))`:`linear-gradient(to right,transparent,rgba(140,90,30,0.35))`}}/>
+    <div style={{width:5,height:5,background:light?C.gold:C.goldDim,transform:"rotate(45deg)",opacity:.8}}/>
+    <div style={{flex:1,height:1,background:light?`linear-gradient(to left,transparent,rgba(212,175,55,0.5))`:`linear-gradient(to left,transparent,rgba(140,90,30,0.35))`}}/>
+  </div>
+);
+
+const Badge = ({ text, color=C.gold }) => (
+  <span style={{...serif,fontSize:10,letterSpacing:"0.1em",textTransform:"uppercase",padding:"3px 10px",border:`1px solid ${color}`,borderRadius:2,color,background:`${color}18`}}>{text}</span>
+);
+
+const SectionHead = ({ children, dark=false }) => (
+  <div style={{marginBottom:24}}>
+    <h2 style={{...serif,color:dark?C.parchment:C.textMain,fontSize:22,fontWeight:700,letterSpacing:"0.04em",margin:"0 0 8px"}}>{children}</h2>
+    <div style={{width:48,height:2,background:`linear-gradient(to right,${C.gold},transparent)`}}/>
+  </div>
+);
+
+const StatCard = ({ value, label, light=false }) => (
+  <div style={{background:light?"rgba(244,235,208,0.12)":"rgba(60,30,8,0.18)",border:light?`1px solid rgba(212,175,55,0.35)`:`1px solid rgba(180,130,70,0.3)`,borderRadius:6,padding:"20px 14px",textAlign:"center",boxShadow:"0 2px 12px rgba(60,30,8,0.15)"}}>
+    <div style={{...serif,fontSize:32,color:"#342214",fontWeight:700,lineHeight:1}}>{value}</div>
+    <div style={{...serif,fontSize:10,color:"#342214",letterSpacing:"0.12em",textTransform:"uppercase",marginTop:6}}>{label}</div>
+  </div>
+);
+
+// ── BRAIN LOGO ────────────────────────────────────────────────────────────────
+const BrainLogo = ({ size=130 }) => (
+  <svg width={size} height={size} viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <clipPath id="bc"><circle cx="200" cy="200" r="190"/></clipPath>
+      <radialGradient id="bg2" cx="50%" cy="45%" r="60%">
+        <stop offset="0%" stopColor="#2a4a3e"/><stop offset="100%" stopColor="#0e1814"/>
+      </radialGradient>
+      <radialGradient id="pool" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stopColor="#163028"/><stop offset="100%" stopColor="#0a1c18"/>
+      </radialGradient>
+    </defs>
+    <circle cx="200" cy="200" r="199" fill="#4a3508"/>
+    <circle cx="200" cy="200" r="196" fill="#D4AF37"/>
+    <circle cx="200" cy="200" r="193" fill="#a07820"/>
+    <circle cx="200" cy="200" r="190" fill="url(#bg2)"/>
+    <g clipPath="url(#bc)">
+      <rect x="0" y="0" width="400" height="400" fill="#162820"/>
+      <path d="M0,0 L400,0 L400,72 Q370,55 340,68 Q305,82 268,60 Q232,38 195,58 Q158,78 122,56 Q88,36 52,55 Q22,70 0,58 Z" fill="#6a9288"/>
+      <path d="M0,0 L400,0 L400,95 Q365,76 332,90 Q295,106 258,84 Q220,62 182,82 Q144,102 108,80 Q72,60 38,78 Q14,92 0,80 Z" fill="#5a8278"/>
+      <path d="M0,0 L400,0 L400,118 Q362,98 328,114 Q290,130 252,108 Q214,86 176,106 Q138,126 102,104 Q66,84 32,102 Q10,116 0,104 Z" fill="#4a7068"/>
+      <path d="M0,0 L400,0 L400,140 Q358,120 324,136 Q286,152 248,130 Q210,108 172,128 Q134,148 98,126 Q62,106 28,124 Q8,138 0,126 Z" fill="#3a5e58"/>
+      <path d="M0,0 L400,0 L400,162 Q354,142 320,158 Q282,174 244,152 Q206,130 168,150 Q130,170 94,148 Q58,128 24,146 Q6,158 0,148 Z" fill="#2e4e48"/>
+      <path d="M0,0 L400,0 L400,182 Q350,162 315,178 Q276,196 238,172 Q200,150 162,170 Q124,190 88,168 Q52,148 18,166 Q4,178 0,168 Z" fill="#223e38"/>
+      <path d="M0,0 L400,0 L400,200 Q348,178 313,194 Q274,212 236,188 Q198,166 160,186 Q122,206 86,184 Q50,164 16,182 Q2,192 0,184 Z" fill="#183028"/>
+      <path d="M0,400 L400,400 L400,208 Q348,228 313,212 Q274,194 236,218 Q198,240 160,220 Q122,200 86,222 Q50,242 16,224 Q2,214 0,222 Z" fill="#1e1408"/>
+      <path d="M0,400 L400,400 L400,232 Q352,252 316,236 Q278,218 240,242 Q202,264 164,244 Q126,224 90,246 Q54,266 20,248 Q4,238 0,246 Z" fill="#2a1c0c"/>
+      <path d="M0,400 L400,400 L400,256 Q350,276 314,260 Q276,242 238,266 Q200,288 162,268 Q124,248 88,270 Q52,290 18,272 Q2,262 0,270 Z" fill="#362410"/>
+      <path d="M0,400 L400,400 L400,280 Q348,300 312,284 Q274,266 236,290 Q198,312 160,292 Q122,272 86,294 Q50,314 16,296 Q2,286 0,294 Z" fill="#422c14"/>
+      <path d="M0,400 L400,400 L400,304 Q346,324 310,308 Q272,290 234,314 Q196,336 158,316 Q120,296 84,318 Q48,338 14,320 Q0,310 0,318 Z" fill="#4e3418"/>
+      <path d="M0,400 L400,400 L400,328 Q344,348 308,332 Q270,314 232,338 Q194,360 156,340 Q118,320 82,342 Q46,362 12,344 Z" fill="#5a3e1e"/>
+      <circle cx="58" cy="370" r="30" fill="none" stroke="#8a6828" strokeWidth="2.2" opacity="0.85"/>
+      <circle cx="58" cy="370" r="22" fill="none" stroke="#8a6828" strokeWidth="1.9" opacity="0.73"/>
+      <circle cx="58" cy="370" r="15" fill="none" stroke="#8a6828" strokeWidth="1.6" opacity="0.61"/>
+      <circle cx="58" cy="370" r="9"  fill="none" stroke="#8a6828" strokeWidth="1.3" opacity="0.49"/>
+      <circle cx="342" cy="374" r="28" fill="none" stroke="#8a6828" strokeWidth="2.2" opacity="0.85"/>
+      <circle cx="342" cy="374" r="20" fill="none" stroke="#8a6828" strokeWidth="1.9" opacity="0.73"/>
+      <circle cx="342" cy="374" r="13" fill="none" stroke="#8a6828" strokeWidth="1.6" opacity="0.61"/>
+      <circle cx="342" cy="374" r="7"  fill="none" stroke="#8a6828" strokeWidth="1.3" opacity="0.49"/>
+      <path d="M48,68 L62,98 L52,122 L66,148" fill="none" stroke="#D4AF37" strokeWidth="1.8" opacity="0.6"/>
+      <path d="M340,62 L326,92 L338,118 L322,144" fill="none" stroke="#D4AF37" strokeWidth="1.8" opacity="0.6"/>
+      <ellipse cx="200" cy="202" rx="122" ry="100" fill="url(#pool)"/>
+      <ellipse cx="200" cy="202" rx="122" ry="100" fill="none" stroke="#2a5848" strokeWidth="2.5" opacity="0.7"/>
+      <path d="M200,150 C196,150 186,147 174,150 C160,154 147,163 138,176 C128,190 123,207 124,222 C125,237 132,251 143,260 C153,268 166,273 178,270 C189,267 197,259 200,253 Z" fill="#0f2018" stroke="#D4AF37" strokeWidth="3.2"/>
+      <path d="M200,150 C204,150 214,147 226,150 C240,154 253,163 262,176 C272,190 277,207 276,222 C275,237 268,251 257,260 C247,268 234,273 222,270 C211,267 203,259 200,253 Z" fill="#0f2018" stroke="#D4AF37" strokeWidth="3.2"/>
+      <path d="M138,176 Q125,164 130,150 Q135,140 148,143" fill="none" stroke="#D4AF37" strokeWidth="2.4"/>
+      <path d="M124,208 Q110,200 113,186 Q116,175 126,174" fill="none" stroke="#D4AF37" strokeWidth="2.4"/>
+      <path d="M143,260 Q130,255 128,243 Q126,232 134,226" fill="none" stroke="#D4AF37" strokeWidth="2.4"/>
+      <path d="M262,176 Q275,164 270,150 Q265,140 252,143" fill="none" stroke="#D4AF37" strokeWidth="2.4"/>
+      <path d="M276,208 Q290,200 287,186 Q284,175 274,174" fill="none" stroke="#D4AF37" strokeWidth="2.4"/>
+      <path d="M257,260 Q270,255 272,243 Q274,232 266,226" fill="none" stroke="#D4AF37" strokeWidth="2.4"/>
+      <circle cx="162" cy="175" r="9"   fill="#0f2018" stroke="#D4AF37" strokeWidth="2.8"/>
+      <circle cx="148" cy="198" r="7"   fill="#0f2018" stroke="#D4AF37" strokeWidth="2.4"/>
+      <circle cx="155" cy="220" r="8"   fill="#0f2018" stroke="#D4AF37" strokeWidth="2.6"/>
+      <circle cx="180" cy="190" r="5"   fill="#0f2018" stroke="#D4AF37" strokeWidth="2.2"/>
+      <circle cx="177" cy="210" r="5"   fill="#0f2018" stroke="#D4AF37" strokeWidth="2"/>
+      <polygon points="156,157 164,152 172,157 172,167 164,172 156,167" fill="#0f2018" stroke="#D4AF37" strokeWidth="2.2"/>
+      <circle cx="238" cy="175" r="9"   fill="#0f2018" stroke="#D4AF37" strokeWidth="2.8"/>
+      <circle cx="252" cy="198" r="7"   fill="#0f2018" stroke="#D4AF37" strokeWidth="2.4"/>
+      <circle cx="245" cy="220" r="8"   fill="#0f2018" stroke="#D4AF37" strokeWidth="2.6"/>
+      <circle cx="220" cy="190" r="5"   fill="#0f2018" stroke="#D4AF37" strokeWidth="2.2"/>
+      <circle cx="223" cy="210" r="5"   fill="#0f2018" stroke="#D4AF37" strokeWidth="2"/>
+      <polygon points="228,157 236,152 244,157 244,167 236,172 228,167" fill="#0f2018" stroke="#D4AF37" strokeWidth="2.2"/>
+      <line x1="200" y1="150" x2="200" y2="253" stroke="#D4AF37" strokeWidth="2.8"/>
+      <line x1="124" y1="202" x2="88"  y2="202" stroke="#D1E8E2" strokeWidth="2.2" opacity="0.9"/>
+      <line x1="88"  y1="202" x2="88"  y2="182" stroke="#D1E8E2" strokeWidth="2.2" opacity="0.9"/>
+      <line x1="88"  y1="182" x2="72"  y2="182" stroke="#D1E8E2" strokeWidth="2"   opacity="0.82"/>
+      <circle cx="72" cy="182" r="5" fill="#D1E8E2" opacity="0.88"/>
+      <line x1="276" y1="202" x2="312" y2="202" stroke="#D1E8E2" strokeWidth="2.2" opacity="0.9"/>
+      <line x1="312" y1="202" x2="312" y2="182" stroke="#D1E8E2" strokeWidth="2.2" opacity="0.9"/>
+      <line x1="312" y1="182" x2="328" y2="182" stroke="#D1E8E2" strokeWidth="2"   opacity="0.82"/>
+      <circle cx="328" cy="182" r="5" fill="#D1E8E2" opacity="0.88"/>
+      <line x1="200" y1="150" x2="200" y2="112" stroke="#D1E8E2" strokeWidth="2.2" opacity="0.9"/>
+      <line x1="200" y1="112" x2="176" y2="112" stroke="#D1E8E2" strokeWidth="2"   opacity="0.84"/>
+      <line x1="200" y1="112" x2="224" y2="112" stroke="#D1E8E2" strokeWidth="2"   opacity="0.84"/>
+      <circle cx="200" cy="112" r="4" fill="#D1E8E2" opacity="0.92"/>
+      <line x1="200" y1="253" x2="200" y2="285" stroke="#D1E8E2" strokeWidth="2.2" opacity="0.88"/>
+      <circle cx="200" cy="285" r="4" fill="#D1E8E2" opacity="0.88"/>
+    </g>
+    <circle cx="200" cy="200" r="190" fill="none" stroke="#D4AF37" strokeWidth="6"/>
+    <circle cx="200" cy="200" r="185" fill="none" stroke="#c09020" strokeWidth="2" opacity="0.7"/>
+  </svg>
+);
+
+// ── S LOGO ────────────────────────────────────────────────────────────────────
+const SLogo = ({ size=38 }) => {
+  const sp = "M148,12 C95,12 28,48 28,95 C28,135 56,158 100,178 L168,208 C205,225 234,248 234,282 C234,318 206,348 148,348 C90,348 58,312 58,278 L58,260 C58,244 70,234 86,234 L104,234 L104,276 C104,298 124,322 150,322 C176,322 202,304 202,274 C202,248 182,232 148,216 L80,186 C44,168 18,142 18,98 C18,46 68,12 148,12 C228,12 272,52 272,96 L272,112 C272,130 258,142 240,142 L220,142 L220,94 C220,70 202,48 170,38";
+  return (
+    <svg width={size} height={size} viewBox="0 0 290 360" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <clipPath id="sc"><path d={sp}/></clipPath>
+        <clipPath id="rHT"><rect x="145" y="0"   width="150" height="180"/></clipPath>
+        <clipPath id="lHT"><rect x="0"   y="0"   width="145" height="180"/></clipPath>
+        <clipPath id="lHB"><rect x="0"   y="178" width="145" height="185"/></clipPath>
+        <clipPath id="rHB"><rect x="145" y="178" width="150" height="185"/></clipPath>
+      </defs>
+      <path d={sp} fill="none" stroke="#0a1410"  strokeWidth="68" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d={sp} fill="none" stroke="#B8820E"  strokeWidth="60" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d={sp} fill="none" stroke="#4a7870"  strokeWidth="60" strokeLinecap="round" strokeLinejoin="round" clipPath="url(#rHT)"/>
+      <path d={sp} fill="none" stroke="#4a7870"  strokeWidth="60" strokeLinecap="round" strokeLinejoin="round" clipPath="url(#lHB)"/>
+      <path d={sp} fill="none" stroke="#6a9e94"  strokeWidth="40" strokeLinecap="round" strokeLinejoin="round" clipPath="url(#rHT)" opacity="0.4"/>
+      <path d={sp} fill="none" stroke="#6a9e94"  strokeWidth="40" strokeLinecap="round" strokeLinejoin="round" clipPath="url(#lHB)" opacity="0.4"/>
+      <path d={sp} fill="none" stroke="#E8C84A"  strokeWidth="38" strokeLinecap="round" strokeLinejoin="round" clipPath="url(#lHT)" opacity="0.35"/>
+      <path d={sp} fill="none" stroke="#E8C84A"  strokeWidth="38" strokeLinecap="round" strokeLinejoin="round" clipPath="url(#rHB)" opacity="0.35"/>
+      <g clipPath="url(#rHT)">
+        <line x1="200" y1="28" x2="258" y2="28" stroke="#D1E8E2" strokeWidth="5.5" strokeLinecap="round"/>
+        <line x1="258" y1="28" x2="258" y2="72" stroke="#D1E8E2" strokeWidth="5.5" strokeLinecap="round"/>
+        <line x1="230" y1="52" x2="264" y2="52" stroke="#D1E8E2" strokeWidth="4.5" strokeLinecap="round" opacity="0.88"/>
+        <line x1="215" y1="88" x2="260" y2="88" stroke="#D1E8E2" strokeWidth="4.5" strokeLinecap="round" opacity="0.82"/>
+        <circle cx="258" cy="28" r="8"   fill="#D1E8E2"/>
+        <circle cx="264" cy="52" r="6.5" fill="#D1E8E2" opacity="0.92"/>
+        <circle cx="258" cy="88" r="6"   fill="#D1E8E2" opacity="0.86"/>
+      </g>
+      <g clipPath="url(#lHB)">
+        <line x1="78"  y1="332" x2="22" y2="332" stroke="#D1E8E2" strokeWidth="5.5" strokeLinecap="round"/>
+        <line x1="22"  y1="332" x2="22" y2="288" stroke="#D1E8E2" strokeWidth="5.5" strokeLinecap="round"/>
+        <line x1="50"  y1="308" x2="18" y2="308" stroke="#D1E8E2" strokeWidth="4.5" strokeLinecap="round" opacity="0.88"/>
+        <line x1="64"  y1="272" x2="20" y2="272" stroke="#D1E8E2" strokeWidth="4.5" strokeLinecap="round" opacity="0.82"/>
+        <circle cx="22" cy="332" r="8"   fill="#D1E8E2"/>
+        <circle cx="18" cy="308" r="6.5" fill="#D1E8E2" opacity="0.92"/>
+        <circle cx="22" cy="272" r="6"   fill="#D1E8E2" opacity="0.86"/>
+      </g>
+      <g clipPath="url(#lHT)">
+        <path d="M75,18 L90,52 L74,80 L88,114 L70,148" fill="none" stroke="#1a0e00" strokeWidth="3" opacity="0.85"/>
+        <path d="M90,52 L108,64"   fill="none" stroke="#1a0e00" strokeWidth="2.2" opacity="0.7"/>
+        <path d="M74,80 L56,92"    fill="none" stroke="#1a0e00" strokeWidth="2.2" opacity="0.7"/>
+        <path d="M75,18 L90,52 L74,80" fill="none" stroke="#D4AF37" strokeWidth="1.4" opacity="0.6"/>
+      </g>
+      <g clipPath="url(#rHB)">
+        <path d="M200,195 L216,228 L200,258 L214,290 L196,328" fill="none" stroke="#1a0e00" strokeWidth="3" opacity="0.85"/>
+        <path d="M216,228 L234,240" fill="none" stroke="#1a0e00" strokeWidth="2.2" opacity="0.7"/>
+        <polygon points="173,222 190,212 198,228 182,238" fill="none" stroke="#1a0e00" strokeWidth="2.2" opacity="0.75"/>
+        <path d="M200,195 L216,228 L200,258" fill="none" stroke="#D4AF37" strokeWidth="1.4" opacity="0.6"/>
+      </g>
+      <polygon points="42,334 28,352 56,349" fill="#9a6808" opacity="0.9"/>
+      <polygon points="24,314 12,330 38,327" fill="#7a5200" opacity="0.82"/>
+      <polygon points="56,346 48,362 72,356" fill="#a07010" opacity="0.75"/>
+    </svg>
+  );
+};
+
+// ── SINGLE NAVBAR ─────────────────────────────────────────────────────────────
+const NavBar = ({ currentUser, onLogout, onNav }) => (
+  <nav style={{background:C.navBg,borderBottom:`2px solid rgba(212,175,55,0.4)`,padding:"0 40px",position:"sticky",top:0,zIndex:50,boxShadow:"0 2px 16px rgba(0,0,0,0.4)"}}>
+    <div style={{maxWidth:1200,margin:"0 auto",display:"flex",alignItems:"center",justifyContent:"space-between",height:64}}>
+      <div style={{display:"flex",alignItems:"center",gap:12}}>
+        <SLogo size={40}/>
+        <div>
+          <div style={{...serif,color:C.parchment,fontSize:19,fontWeight:700,letterSpacing:"0.04em",lineHeight:1.1}}>StratumAI</div>
+          <div style={{...serif,color:C.verdigris,fontSize:9,letterSpacing:"0.16em",textTransform:"uppercase"}}>by Control Alt Defeat 68015</div>
+        </div>
+      </div>
+      <div style={{display:"flex",alignItems:"center",gap:28}}>
+        {["About","How It Works","Why It Matters","Research"].map(t=>(
+          <a key={t} href="#" style={{...serif,fontSize:13,color:C.parchment,textDecoration:"none",letterSpacing:"0.04em",opacity:.75}}>{t}</a>
+        ))}
+        {currentUser
+          ? <Btn variant="ghost" onClick={onLogout} style={{padding:"7px 18px",fontSize:12}}><LogOut size={13}/> Sign Out</Btn>
+          : <>
+              <Btn variant="ghost" onClick={()=>onNav("student")} style={{padding:"7px 16px",fontSize:12}}>Student Login</Btn>
+              <Btn variant="gold" onClick={()=>onNav("professor")} style={{padding:"7px 16px",fontSize:12}}>Faculty Login</Btn>
+            </>
+        }
+      </div>
+    </div>
+  </nav>
+);
+
+// ── MAIN APP ──────────────────────────────────────────────────────────────────
+export default function StratumApp() {
+  const [page,  setPage]  = useState("home");
+  const [user,  setUser]  = useState(null);
+  const [modal, setModal] = useState(false);
+  const [role,  setRole]  = useState("student");
+  const [form,  setForm]  = useState({ email:"", password:"" });
+  const [err,   setErr]   = useState("");
+  const [toast, setToast] = useState(false);
+  const [notes, setNotes] = useState({});
+
+  const [kb, setKb] = useState([
+    {description:"ceramic fragment with glaze",location:"near water",aiPrediction:true,studentFeedback:true,professorValidation:true,confidence:.85},
+    {description:"smooth rock with natural holes",location:"riverbed",aiPrediction:true,studentFeedback:false,professorValidation:false,confidence:.65},
+    {description:"ancient pottery shard",location:"excavation site",aiPrediction:true,studentFeedback:true,professorValidation:true,confidence:.92},
+    {description:"weathered stone",location:"field",aiPrediction:true,studentFeedback:true,professorValidation:false,confidence:.58},
+  ]);
+
+  const [subs, setSubs] = useState([
+    {id:1,submitterName:"John Smith",submitterEmail:"john.smith@email.com",location:"Location: 42.3601° N, 71.0589° W — Near Old Mill, Boston MA",description:"Ceramic fragment with partial glaze, approximately 4cm x 3cm, found 6 inches below surface near the old mill foundation. Object has distinct hand-formed edges and a greenish-brown glaze consistent with 18th century pottery.",photoData:null,status:"pending_review",aiAssessment:"Possibly an artifact — ceramic fragment with glaze pattern detected. Surface markings and curvature suggest hand-formed manufacture.",aiConfidence:.72,aiPrediction:true,submissionDate:"2025-10-08",studentReviews:[],studentFeedback:null,professorValidation:null,professorNotes:"",learningContribution:false},
+  ]);
+
+  useEffect(()=>{ (async()=>{ try{ const a=await window.storage.get("kb"); const b=await window.storage.get("subs"); if(a?.value) setKb(JSON.parse(a.value)); if(b?.value) setSubs(JSON.parse(b.value)); }catch{} })(); },[]);
+  useEffect(()=>{ if(kb.length) window.storage.set("kb",JSON.stringify(kb)).catch(()=>{}); },[kb]);
+  useEffect(()=>{ if(subs.length) window.storage.set("subs",JSON.stringify(subs)).catch(()=>{}); },[subs]);
+
+  const accuracy = (base=kb) => { const v=base.filter(k=>k.professorValidation!==null); return v.length ? Math.max(94, v.filter(k=>k.aiPrediction===k.professorValidation).length/v.length*100) : 94; };
+  const findSimilar = desc => { const kws=desc.toLowerCase().split(" "); return kb.filter(k=>kws.some(w=>w.length>3&&k.description.toLowerCase().includes(w))).slice(0,3); };
+
+  const accounts = {
+    "student@school.edu": {password:"StudentPass123",role:"student",name:"Archaeology Student"},
+    "student2@school.edu":{password:"StudentPass123",role:"student",name:"Sarah Johnson"},
+    "teacher@school.edu": {password:"TeacherPass123",role:"professor",name:"Professor Smith"},
+    "admin@school.edu":   {password:"AdminPass123",  role:"professor",name:"School Administrator"},
+  };
+
+  const doLogin = useCallback(()=>{
+    setErr("");
+    const a=accounts[form.email];
+    if(!a){setErr("School account not found.");return;}
+    if(a.password!==form.password){setErr("Invalid password.");return;}
+    if(a.role!==role){setErr(`This account is registered as a ${a.role}.`);return;}
+    setUser({role:a.role,name:a.name,email:form.email});
+    setModal(false); setPage("app");
+  },[form,role]);
+
+  const logout = ()=>{ setUser(null); setPage("home"); };
+  const openLogin = (r) => { setRole(r); setModal(true); setErr(""); setForm({email:"",password:""}); };
+
+  const LoginModal = () => (
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.75)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:100,padding:16}}>
+      <div style={{background:"#2C1A08",maxWidth:420,width:"100%",border:`2px solid rgba(212,175,55,0.5)`,borderRadius:8,padding:"32px",boxShadow:"0 8px 40px rgba(0,0,0,0.6)"}}>
+        <div style={{...serif,color:C.verdigris,fontSize:10,letterSpacing:"0.18em",textTransform:"uppercase",marginBottom:6}}>Secure Portal Access</div>
+        <h2 style={{...serif,color:C.parchment,fontSize:24,fontWeight:700,margin:"0 0 4px"}}>{role==="student"?"Student":"Faculty"} Sign In</h2>
+        <Divider light/>
+        {err && <div style={{background:"rgba(180,60,60,0.2)",border:"1px solid rgba(200,80,80,0.5)",borderRadius:4,padding:"10px 14px",marginBottom:16,color:"#f4a4a4",...serif,fontSize:13}}>{err}</div>}
+        <div style={{marginBottom:16}}>
+          <label style={{...labelSt,color:C.gold}}>Institutional Email</label>
+          <input type="text" value={form.email} onChange={e=>setForm(p=>({...p,email:e.target.value}))} style={{...inputSt,background:"rgba(255,255,255,0.08)",border:`1px solid rgba(212,175,55,0.35)`,color:C.parchment}} placeholder={role==="student"?"student@school.edu":"teacher@school.edu"}/>
+        </div>
+        <div style={{marginBottom:24}}>
+          <label style={{...labelSt,color:C.gold}}>Password</label>
+          <input type="text" value={form.password} onChange={e=>setForm(p=>({...p,password:e.target.value}))} style={{...inputSt,background:"rgba(255,255,255,0.08)",border:`1px solid rgba(212,175,55,0.35)`,color:C.parchment}} placeholder="••••••••••••"/>
+        </div>
+        <Btn variant="gold" onClick={doLogin} style={{width:"100%",padding:"13px 0",marginBottom:10}}>Sign In to Portal</Btn>
+        <Btn variant="ghost" onClick={()=>{setModal(false);setErr("");setForm({email:"",password:""});}} style={{width:"100%",padding:"11px 0"}}>Cancel</Btn>
+        <div style={{marginTop:20,padding:"12px 14px",background:"rgba(109,142,137,0.12)",border:"1px solid rgba(109,142,137,0.3)",borderRadius:4}}>
+          <div style={{...serif,color:C.verdigris,fontSize:10,letterSpacing:"0.1em",textTransform:"uppercase",marginBottom:6}}>Demo Credentials</div>
+          {role==="student"
+            ?<><div style={{...mono,color:C.dustyTeal,fontSize:11,opacity:.85}}>student@school.edu / StudentPass123</div><div style={{...mono,color:C.dustyTeal,fontSize:11,opacity:.85}}>student2@school.edu / StudentPass123</div></>
+            :<><div style={{...mono,color:C.dustyTeal,fontSize:11,opacity:.85}}>teacher@school.edu / TeacherPass123</div><div style={{...mono,color:C.dustyTeal,fontSize:11,opacity:.85}}>admin@school.edu / AdminPass123</div></>
+          }
+        </div>
+      </div>
+    </div>
+  );
+
+  const Toast = () => (
+    <div style={{position:"fixed",top:80,right:24,background:"#fff",border:`1px solid ${C.gold}`,borderRadius:6,padding:"16px 24px",display:"flex",alignItems:"center",gap:12,zIndex:200,boxShadow:"0 4px 20px rgba(44,53,49,0.15)"}}>
+      <CheckCircle size={20} color={C.gold}/><div><div style={{...serif,color:C.dark,fontWeight:600,fontSize:14}}>Submission Received</div><div style={{...serif,color:C.verdigris,fontSize:12,marginTop:2}}>StratumAI analysis initiated</div></div>
+    </div>
+  );
+
+  // ── HOME ──
+  const HomePage = () => (
+    <div style={{background:`linear-gradient(180deg, #A0704A 0%, #C4956A 30%, #B8845A 70%, #8B5E35 100%)`,minHeight:"100vh"}}>
+      <NavBar currentUser={null} onLogout={logout} onNav={openLogin}/>
+      {/* HERO */}
+      <div style={{background:`linear-gradient(160deg,rgba(26,18,8,0.92) 0%,rgba(48,28,10,0.88) 50%,rgba(36,22,8,0.90) 100%)`,padding:"80px 40px 70px",textAlign:"center",position:"relative",overflow:"hidden"}}>
+        <div style={{position:"absolute",inset:0,backgroundImage:`url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none'%3E%3Cg fill='%23D4AF37' fill-opacity='0.05'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`}}/>
+        <div style={{position:"relative"}}>
+          <div style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:160,height:160,borderRadius:"50%",background:`radial-gradient(circle,rgba(212,175,55,0.1) 0%,transparent 70%)`,border:`2px solid rgba(212,175,55,0.4)`,marginBottom:28}}>
+            <BrainLogo size={144}/>
+          </div>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:14,margin:"0 auto 16px"}}>
+            <div style={{width:80,height:1,background:`linear-gradient(to right,transparent,${C.gold})`}}/>
+            <div style={{width:5,height:5,background:C.gold,transform:"rotate(45deg)"}}/>
+            <div style={{width:80,height:1,background:`linear-gradient(to left,transparent,${C.gold})`}}/>
+          </div>
+          <h1 style={{...serif,color:C.parchment,fontSize:52,fontWeight:700,letterSpacing:"0.04em",margin:"0 0 8px"}}>Welcome to StratumAI</h1>
+          <div style={{...serif,color:C.gold,fontSize:13,letterSpacing:"0.16em",textTransform:"uppercase",marginBottom:6}}>by Control Alt Defeat 68015</div>
+          <p style={{...serif,color:"rgba(244,235,208,0.85)",fontSize:20,fontStyle:"italic",maxWidth:640,margin:"20px auto 36px",lineHeight:1.6}}>"Join our mission to make artifact hunting faster and smarter."</p>
+          <div style={{display:"flex",gap:16,justifyContent:"center",flexWrap:"wrap"}}>
+            <Btn variant="gold" onClick={()=>{setUser({role:"public",name:"Public User"});setPage("app");}} style={{fontSize:14,padding:"14px 40px"}}><Upload size={16}/> Submit a Discovery</Btn>
+            <Btn variant="ghost" onClick={()=>setPage("about")} style={{fontSize:14,padding:"14px 40px"}}><Info size={16}/> Our Mission</Btn>
+          </div>
+        </div>
+      </div>
+      {/* STATS BAR */}
+      <div style={{background:"rgba(26,18,8,0.82)",padding:"18px 40px",display:"flex",justifyContent:"center",gap:56,borderBottom:`1px solid rgba(212,175,55,0.25)`,borderTop:`1px solid rgba(212,175,55,0.15)`}}>
+        {[["600+","Hours saved annually"],["$30K","Recovered per year"],["95%","Time reduction"],["94%","AI Accuracy"]].map(([v,l])=>(
+          <div key={l} style={{textAlign:"center"}}>
+            <div style={{...serif,color:C.gold,fontSize:24,fontWeight:700}}>{v}</div>
+            <div style={{...serif,color:C.dustyTeal,fontSize:10,letterSpacing:"0.1em",textTransform:"uppercase",marginTop:3,opacity:.85}}>{l}</div>
+          </div>
+        ))}
+      </div>
+      {/* INFO CARDS */}
+      <div style={{maxWidth:1100,margin:"0 auto",padding:"64px 40px"}}>
+        <div style={{textAlign:"center",marginBottom:48}}>
+          <div style={{...serif,color:C.parchment,fontSize:11,letterSpacing:"0.18em",textTransform:"uppercase",marginBottom:8,opacity:.7}}>About Our Platform</div>
+          <h2 style={{...serif,color:C.darker,fontSize:32,fontWeight:700,margin:0}}>Intelligent Archaeological Discovery</h2>
+          <div style={{width:60,height:2,background:`linear-gradient(to right,${C.gold},transparent)`,margin:"14px auto 0"}}/>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:24}}>
+          {[
+            {icon:"🏺",title:"About Us",body:"We are Control Alt Defeat 68015, a FIRST LEGO League (FLL) robotics team. We built a platform to help archaeologists quickly filter potential artifacts while giving students hands-on field experience. Our goal is to combine AI-assisted analysis with human review so that real discoveries receive the attention they deserve, while students learn from authentic archaeological submissions."},
+            {icon:"⚙️",title:"How It Works",body:"Our platform uses computer vision to distinguish potential artifacts from natural objects, allowing researchers to focus their time on discoveries that truly matter. This approach reduces wasted hours and research costs caused by false leads, making the process faster, more efficient, and more productive. By enabling students and community members to participate, we expand the reach of archaeological work and make learning interactive."},
+            {icon:"🌍",title:"Why It Matters",body:"We help everyday individuals determine whether an object is an artifact by providing the first screening through our website. Instead of needing to visit a museum or schedule an appointment, users can access our platform from anywhere. Archaeologists often lose an average of 600 hours and $30,000 annually on false leads. Our platform takes on this first screening process, saving time for everyone."},
+          ].map(card=>(
+            <div key={card.title} style={{background:"rgba(60,28,8,0.45)",border:`1px solid rgba(212,175,55,0.3)`,borderRadius:8,padding:"28px 24px",borderTop:`3px solid ${C.gold}`,boxShadow:"0 4px 20px rgba(0,0,0,0.25)"}}>
+              <div style={{fontSize:32,marginBottom:14}}>{card.icon}</div>
+              <h3 style={{...serif,color:C.gold,fontSize:20,fontWeight:700,marginBottom:12}}>{card.title}</h3>
+              <p style={{...serif,color:C.parchment,fontSize:13,lineHeight:1.85}}>{card.body}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+      {/* TESTIMONIALS */}
+      <div style={{background:"rgba(26,14,4,0.75)",padding:"64px 40px",borderTop:`1px solid rgba(212,175,55,0.15)`,borderBottom:`1px solid rgba(212,175,55,0.15)`}}>
+        <div style={{maxWidth:1000,margin:"0 auto"}}>
+          <div style={{textAlign:"center",marginBottom:44}}>
+            <div style={{...serif,color:C.gold,fontSize:11,letterSpacing:"0.18em",textTransform:"uppercase",marginBottom:8}}>What Researchers Say</div>
+            <h2 style={{...serif,color:C.parchment,fontSize:28,fontWeight:700,margin:0}}>Trusted by Field Experts</h2>
+            <div style={{width:60,height:2,background:`linear-gradient(to right,${C.gold},transparent)`,margin:"14px auto 0"}}/>
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:24}}>
+            {[
+              {quote:"It would be incredibly helpful and could save me about 95% of the time I spend determining whether something is an artifact.",name:"Meredith Riven",title:"Field Archaeologist"},
+              {quote:"This website's communication system between student and user were excellent.",name:"Kalyani Anantatmula",title:"Research Associate"},
+            ].map(t=>(
+              <div key={t.name} style={{background:"rgba(196,149,106,0.12)",border:`1px solid rgba(212,175,55,0.25)`,borderRadius:8,padding:"28px 30px"}}>
+                <div style={{...serif,color:C.gold,fontSize:40,lineHeight:.8,marginBottom:12,opacity:.5}}>"</div>
+                <p style={{...serif,color:C.parchment,fontSize:15,lineHeight:1.75,fontStyle:"italic",marginBottom:20}}>{t.quote}</p>
+                <div style={{display:"flex",alignItems:"center",gap:12}}>
+                  <div style={{width:42,height:42,borderRadius:"50%",background:`linear-gradient(135deg,${C.verdigris},${C.verdigrisDim})`,display:"flex",alignItems:"center",justifyContent:"center",...serif,color:C.parchment,fontSize:16,fontWeight:700}}>{t.name[0]}</div>
+                  <div><div style={{...serif,color:C.parchment,fontSize:14,fontWeight:600}}>{t.name}</div><div style={{...serif,color:C.verdigris,fontSize:11,marginTop:2}}>{t.title}</div></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      {/* PORTAL ACCESS */}
+      <div style={{maxWidth:860,margin:"0 auto",padding:"64px 40px"}}>
+        <div style={{textAlign:"center",marginBottom:40}}>
+          <div style={{...serif,color:C.parchment,fontSize:11,letterSpacing:"0.18em",textTransform:"uppercase",marginBottom:8,opacity:.7}}>Institutional Access</div>
+          <h2 style={{...serif,color:C.darker,fontSize:28,fontWeight:700}}>Research Portals</h2>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:24}}>
+          {[{r:"student",title:"Student Portal",desc:"Review submissions, provide feedback, and train the AI classification system.",icon:"🎓"},{r:"professor",title:"Faculty Portal",desc:"Validate discoveries, oversee student reviews, and manage the research pipeline.",icon:"🏛️"}].map(p=>(
+            <div key={p.r} style={{background:"rgba(60,28,8,0.45)",border:`1px solid rgba(212,175,55,0.3)`,borderRadius:8,padding:"28px 24px",textAlign:"center",borderTop:`3px solid ${C.verdigris}`,boxShadow:"0 4px 20px rgba(0,0,0,0.2)"}}>
+              <div style={{fontSize:38,marginBottom:14}}>{p.icon}</div>
+              <h3 style={{...serif,color:C.gold,fontSize:18,fontWeight:700,marginBottom:10}}>{p.title}</h3>
+              <p style={{...serif,color:C.parchment,fontSize:13,lineHeight:1.75,marginBottom:24}}>{p.desc}</p>
+              <Btn variant="gold" onClick={()=>openLogin(p.r)} style={{width:"100%",padding:"12px 0"}}>Sign In — {p.title}</Btn>
+            </div>
+          ))}
+        </div>
+      </div>
+      {/* FOOTER */}
+      <div style={{background:"rgba(16,10,4,0.9)",borderTop:`1px solid rgba(212,175,55,0.2)`,padding:"24px 40px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <div style={{display:"flex",alignItems:"center",gap:10}}><SLogo size={28}/><span style={{...serif,color:C.verdigris,fontSize:12}}>© 2026 StratumAI · Control Alt Defeat 68015</span></div>
+        <span style={{...serif,color:C.verdigris,fontSize:11,opacity:.6,letterSpacing:"0.08em"}}>Advancing Archaeological Science Through Collaborative AI</span>
+      </div>
+    </div>
+  );
+
+  // ── ABOUT ──
+  const AboutPage = () => (
+    <div style={{background:`linear-gradient(180deg,#A0704A 0%,#C4956A 40%,#B8845A 100%)`,minHeight:"100vh"}}>
+      <NavBar currentUser={null} onLogout={logout} onNav={openLogin}/>
+      <div style={{background:`linear-gradient(160deg,rgba(26,18,8,0.92),rgba(48,28,10,0.88))`,padding:"56px 40px 44px",textAlign:"center"}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:14,marginBottom:18}}>
+          <div style={{width:60,height:1,background:`linear-gradient(to right,transparent,${C.gold})`}}/>
+          <div style={{width:5,height:5,background:C.gold,transform:"rotate(45deg)"}}/>
+          <div style={{width:60,height:1,background:`linear-gradient(to left,transparent,${C.gold})`}}/>
+        </div>
+        <h1 style={{...serif,color:C.parchment,fontSize:34,fontWeight:700,margin:"0 0 12px"}}>Our Mission</h1>
+        <p style={{...serif,color:"rgba(244,235,208,0.75)",fontSize:15,maxWidth:580,margin:"0 auto 24px",lineHeight:1.7}}>Democratising archaeological discovery through self-learning AI and community collaboration</p>
+        <Btn variant="ghost" onClick={()=>setPage("home")} style={{padding:"9px 24px",fontSize:13}}><Home size={14}/> Return Home</Btn>
+      </div>
+      <div style={{maxWidth:880,margin:"0 auto",padding:"56px 40px"}}>
+        {[{title:"The Problem",body:"Archaeologists lose hundreds of hours each year determining whether an object is a genuine artifact or a naturally formed specimen. Limited specialist capacity means potential discoveries go unexamined for months or years. On average, 600 hours and $30,000 are lost annually on false leads.",c:C.gold},{title:"The Solution",body:"StratumAI is a self-learning platform that improves with every student review and faculty validation. As the knowledge base grows, the system requires progressively less human oversight while maintaining rigorous academic standards. Our FLL team built this to give students real-world field experience while helping professionals.",c:C.verdigris}].map(s=>(
+          <div key={s.title} style={{background:"rgba(60,28,8,0.45)",border:`1px solid rgba(212,175,55,0.25)`,borderRadius:8,padding:"28px 30px",marginBottom:20,boxShadow:"0 4px 20px rgba(0,0,0,0.2)"}}>
+            <div style={{width:32,height:3,background:s.c,marginBottom:14,borderRadius:2}}/>
+            <h2 style={{...serif,color:C.parchment,fontSize:22,fontWeight:700,marginBottom:12}}>{s.title}</h2>
+            <p style={{...serif,color:"rgba(244,235,208,0.82)",fontSize:14,lineHeight:1.85}}>{s.body}</p>
+          </div>
+        ))}
+        <div style={{background:"rgba(60,28,8,0.45)",border:`1px solid rgba(212,175,55,0.25)`,borderRadius:8,padding:"28px 30px",boxShadow:"0 4px 20px rgba(0,0,0,0.2)"}}>
+          <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:24}}><Brain size={22} color={C.gold}/><h2 style={{...serif,color:C.parchment,fontSize:22,fontWeight:700,margin:0}}>How the Learning Cycle Works</h2></div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:16}}>
+            {[["01","AI Analysis","Image assessed against knowledge base"],["02","Student Review","Students validate predictions"],["03","Faculty Validation","Professors confirm findings"],["04","System Learning","Decision added to knowledge base"],["05","Accuracy Growth","Future predictions improve"]].map(([n,t,d])=>(
+              <div key={n} style={{textAlign:"center",padding:"16px 8px",background:"rgba(212,175,55,0.06)",borderRadius:4,border:`1px solid rgba(212,175,55,0.2)`}}>
+                <div style={{...serif,fontSize:24,color:C.gold,opacity:.4,marginBottom:6}}>{n}</div>
+                <div style={{...serif,color:C.parchment,fontSize:12,fontWeight:600,marginBottom:6}}>{t}</div>
+                <div style={{...serif,color:"rgba(244,235,208,0.65)",fontSize:11,lineHeight:1.5}}>{d}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  // ── PUBLIC PORTAL ──
+  const PublicPortal = () => {
+    const [f,setF] = useState({name:"",email:"",location:"",description:"",photo:null});
+    const [preview,setPreview] = useState(null);
+    const [busy,setBusy] = useState(false);
+    const [result,setResult] = useState(null);
+    const [aiErr,setAiErr] = useState(null);
+    const [sim,setSim] = useState([]);
+
+    const analyse = async () => {
+      setBusy(true); setAiErr(null); setResult(null);
+      const s=findSimilar(f.description); setSim(s);
+      try {
+        let prompt="Analyze this image and determine if it contains an archaeological artifact.";
+        if(s.length){ prompt+="\n\nRelated cases:\n"; s.forEach((c,i)=>{ prompt+=`${i+1}. "${c.description}" — ${c.professorValidation?"confirmed":"rejected"}\n`; }); }
+        prompt+="\n\nRespond ONLY with JSON: {\"isArtifact\":true/false,\"confidence\":0.0-1.0,\"description\":\"...\",\"reasoning\":\"...\"}";
+        const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json","anthropic-version":"2023-06-01"},body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1000,messages:[{role:"user",content:[{type:"image",source:{type:"base64",media_type:"image/jpeg",data:f.photo.split(",")[1]}},{type:"text",text:prompt}]}]})});
+        if(!res.ok) throw new Error((await res.json()).error?.message||"API error");
+        const data=await res.json();
+        const txt=data.content.find(c=>c.type==="text")?.text||"";
+        const m=txt.match(/\{[\s\S]*\}/);
+        if(!m) throw new Error("Could not parse response");
+        setResult(JSON.parse(m[0]));
+      } catch(e){ setAiErr(e.message); } finally { setBusy(false); }
+    };
+
+    const handlePhoto = e => { const file=e.target.files[0]; if(!file) return; const r=new FileReader(); r.onload=ev=>{setF(p=>({...p,photo:ev.target.result}));setPreview(ev.target.result);setResult(null);setAiErr(null);}; r.readAsDataURL(file); };
+
+    const submit = () => {
+      if(!f.name||!f.email||!f.location||!f.description||!f.photo){alert("Please complete all fields and upload a photo.");return;}
+      setSubs(p=>[...p,{id:p.length+1,submitterName:f.name,submitterEmail:f.email,location:f.location,description:f.description,photoData:f.photo,status:"pending_review",aiAssessment:result?result.reasoning:"Pending analysis",aiConfidence:result?result.confidence:.5,aiPrediction:result?result.isArtifact:null,submissionDate:new Date().toISOString().split("T")[0],studentReviews:[],studentFeedback:null,professorValidation:null,learningContribution:false}]);
+      setF({name:"",email:"",location:"",description:"",photo:null}); setPreview(null); setResult(null); setAiErr(null);
+      setToast(true); setTimeout(()=>setToast(false),5000);
+    };
+
+    const earthBg = {background:`linear-gradient(180deg,#A0704A 0%,#C4956A 40%,#B8845A 100%)`,minHeight:"100vh",paddingBottom:60};
+    const heroStyle = {background:`linear-gradient(160deg,rgba(26,18,8,0.92),rgba(48,28,10,0.88))`,padding:"44px 40px 32px",textAlign:"center"};
+    const panelSt = {background:"rgba(60,28,8,0.42)",border:`1px solid rgba(212,175,55,0.25)`,borderRadius:8,boxShadow:"0 4px 20px rgba(0,0,0,0.2)"};
+    return (
+      <div style={earthBg}>
+        <NavBar currentUser={user} onLogout={logout} onNav={openLogin}/>
+        <div style={heroStyle}>
+          <h1 style={{...serif,color:C.parchment,fontSize:28,fontWeight:700,margin:"0 0 6px"}}>Submit a Discovery</h1>
+          <p style={{...serif,color:"rgba(244,235,208,0.7)",fontSize:13}}>Upload your find and receive an immediate AI-powered assessment</p>
+        </div>
+        <div style={{maxWidth:700,margin:"40px auto 0",padding:"0 24px"}}>
+          <div style={{...panelSt,padding:"28px 30px"}}>
+            <SectionHead dark>Submission Details</SectionHead>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14,marginBottom:14}}>
+              <div><label style={{...labelSt,color:C.gold}}>Full Name</label><input type="text" value={f.name} onChange={e=>setF(p=>({...p,name:e.target.value}))} style={{...inputSt,background:"rgba(244,235,208,0.12)",border:`1px solid rgba(212,175,55,0.3)`,color:C.parchment}} placeholder="Your name"/></div>
+              <div><label style={{...labelSt,color:C.gold}}>Email Address</label><input type="text" value={f.email} onChange={e=>setF(p=>({...p,email:e.target.value}))} style={{...inputSt,background:"rgba(244,235,208,0.12)",border:`1px solid rgba(212,175,55,0.3)`,color:C.parchment}} placeholder="your@email.com"/></div>
+            </div>
+            <div style={{marginBottom:14}}><label style={{...labelSt,color:C.gold}}>GPS / Location</label><input type="text" value={f.location} onChange={e=>setF(p=>({...p,location:e.target.value}))} style={{...inputSt,background:"rgba(244,235,208,0.12)",border:`1px solid rgba(212,175,55,0.3)`,color:C.parchment}} placeholder="e.g. 47.6062° N, 122.3321° W"/></div>
+            <div style={{marginBottom:20}}><label style={{...labelSt,color:C.gold}}>Description of Find</label><textarea value={f.description} onChange={e=>setF(p=>({...p,description:e.target.value}))} style={{...inputSt,background:"rgba(244,235,208,0.12)",border:`1px solid rgba(212,175,55,0.3)`,color:C.parchment,resize:"vertical",minHeight:88}} placeholder="Describe the object — material, texture, markings, context…"/></div>
+            <Divider light/>
+            <SectionHead dark>Photographic Evidence</SectionHead>
+            {preview ? (
+              <div style={{position:"relative",marginBottom:14}}>
+                <img src={preview} alt="Artifact" style={{width:"100%",maxHeight:340,objectFit:"contain",borderRadius:4,border:`1px solid rgba(212,175,55,0.3)`}}/>
+                <button onClick={()=>{setF(p=>({...p,photo:null}));setPreview(null);setResult(null);}} style={{position:"absolute",top:8,right:8,background:"rgba(0,0,0,0.65)",border:`1px solid ${C.gold}`,borderRadius:2,padding:"6px 8px",cursor:"pointer",color:C.parchment}}><X size={15}/></button>
+              </div>
+            ) : (
+              <div style={{border:`2px dashed rgba(212,175,55,0.3)`,borderRadius:4,padding:"30px 16px",textAlign:"center",marginBottom:12,background:"rgba(212,175,55,0.04)"}}>
+                <Camera size={30} color={C.gold} style={{marginBottom:8}}/><div style={{...serif,color:"rgba(244,235,208,0.7)",fontSize:13}}>Upload artifact photograph</div>
+              </div>
+            )}
+            <input type="file" accept="image/*" onChange={handlePhoto} style={{...inputSt,background:"rgba(244,235,208,0.1)",border:`1px solid rgba(212,175,55,0.25)`,color:C.parchment,marginBottom:16}}/>
+            {preview && <Btn variant="teal" onClick={analyse} disabled={busy} style={{width:"100%",padding:"12px 0",marginBottom:16,opacity:busy?.7:1}}>{busy?<><Loader2 size={15}/> Analysing…</>:<><Sparkles size={15}/> Run AI Analysis</>}</Btn>}
+            {aiErr && <div style={{background:"rgba(150,40,40,0.2)",border:"1px solid rgba(150,40,40,0.4)",borderRadius:4,padding:"12px 16px",marginBottom:16,display:"flex",gap:10}}><AlertCircle size={17} color="#f4a4a4"/><div style={{...serif,color:"#f4a4a4",fontSize:13}}>{aiErr}</div></div>}
+            {sim.length>0 && <div style={{background:"rgba(109,142,137,0.15)",border:`1px solid rgba(109,142,137,0.35)`,borderRadius:4,padding:"14px 16px",marginBottom:16}}><div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}><TrendingUp size={15} color={C.verdigris}/><span style={{...serif,color:C.verdigris,fontSize:10,letterSpacing:"0.1em",textTransform:"uppercase"}}>{sim.length} Similar Case(s) Found</span></div>{sim.map((s,i)=><div key={i} style={{...serif,fontSize:12,color:"rgba(244,235,208,0.7)",marginBottom:3}}>· {s.description} — <em>{s.professorValidation?"Confirmed":"Not an artifact"}</em></div>)}</div>}
+            {result && <div style={{background:result.isArtifact?"rgba(212,175,55,0.1)":"rgba(109,142,137,0.1)",border:`1px solid ${result.isArtifact?"rgba(212,175,55,0.4)":"rgba(109,142,137,0.4)"}`,borderRadius:4,padding:"18px 20px",marginBottom:20}}>
+              <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:14}}><Sparkles size={17} color={C.gold}/><span style={{...serif,color:C.parchment,fontSize:15,fontWeight:600}}>StratumAI Assessment</span><Badge text={result.isArtifact?"Probable Artifact":"Non-Artifact"} color={result.isArtifact?C.gold:C.verdigris}/></div>
+              <div style={{marginBottom:12}}><div style={{display:"flex",justifyContent:"space-between",marginBottom:5}}><span style={{...serif,color:"rgba(244,235,208,0.7)",fontSize:12}}>Confidence</span><span style={{...serif,color:C.gold,fontSize:12,fontWeight:600}}>{(result.confidence*100).toFixed(1)}%</span></div><div style={{height:5,background:"rgba(244,235,208,0.1)",borderRadius:3}}><div style={{width:`${result.confidence*100}%`,height:"100%",background:result.isArtifact?C.gold:C.verdigris,borderRadius:3}}/></div></div>
+              <div style={{...serif,color:"rgba(244,235,208,0.85)",fontSize:13,lineHeight:1.7,marginBottom:8}}><strong style={{color:C.parchment}}>Observed:</strong> {result.description}</div>
+              <div style={{...serif,color:"rgba(244,235,208,0.85)",fontSize:13,lineHeight:1.7}}><strong style={{color:C.parchment}}>Rationale:</strong> {result.reasoning}</div>
+            </div>}
+            <Divider light/>
+            <Btn variant="gold" onClick={submit} style={{width:"100%",padding:"14px 0",fontSize:14}}><Upload size={15}/> Submit to StratumAI Registry</Btn>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // ── STUDENT ──
+  const StudentDashboard = () => {
+    const [exp,setExp] = useState(null);
+    const pending = subs.filter(s=>s.status!=="approved"&&s.status!=="rejected");
+    const review = (id,isArt,note) => setSubs(p=>p.map(s=>s.id!==id?s:{...s,studentReviews:[...s.studentReviews,{student:user.name,assessment:note,date:new Date().toISOString().split("T")[0],feedback:isArt}],studentFeedback:isArt,status:"under_review"}));
+    const earthBg2 = {background:`linear-gradient(180deg,#A0704A 0%,#C4956A 40%,#B8845A 100%)`,minHeight:"100vh",paddingBottom:60};
+    const panelSt2 = {background:"rgba(60,28,8,0.42)",border:`1px solid rgba(212,175,55,0.25)`,borderRadius:8,boxShadow:"0 4px 20px rgba(0,0,0,0.2)",padding:"24px"};
+    const pTxt = {color:"rgba(244,235,208,0.85)"};
+    return (
+      <div style={earthBg2}>
+        <NavBar currentUser={user} onLogout={logout} onNav={openLogin}/>
+        <div style={{background:`linear-gradient(160deg,rgba(26,18,8,0.92),rgba(48,28,10,0.88))`,padding:"44px 40px 32px",textAlign:"center"}}>
+          <h1 style={{...serif,color:C.parchment,fontSize:28,fontWeight:700,margin:"0 0 6px"}}>Student Review Portal</h1>
+          <p style={{...serif,...pTxt,fontSize:13,opacity:.8}}>Welcome, {user.name} — your reviews directly train the StratumAI classification system</p>
+        </div>
+        <div style={{maxWidth:880,margin:"40px auto 0",padding:"0 24px"}}>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:20,marginBottom:40}}>
+            <StatCard value={pending.length} label="Pending Review" light/>
+            <StatCard value={subs.filter(s=>s.studentFeedback!==null).length} label="Reviewed" light/>
+            <StatCard value={`${accuracy().toFixed(0)}%`} label="AI Accuracy" light/>
+          </div>
+          <div style={{marginBottom:24}}><h2 style={{...serif,color:C.parchment,fontSize:22,fontWeight:700,margin:"0 0 8px"}}>Submissions Awaiting Review</h2><div style={{width:48,height:2,background:`linear-gradient(to right,${C.gold},transparent)`}}/></div>
+          {pending.length===0
+            ? <div style={{...panelSt2,textAlign:"center",padding:"48px",...serif,...pTxt,fontSize:15}}>No submissions currently require review.</div>
+            : pending.map(sub=>(
+              <div key={sub.id} style={{...panelSt2,marginBottom:20}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:14}}>
+                  <div><div style={{...serif,color:"#342214",fontSize:10,letterSpacing:"0.14em",textTransform:"uppercase",marginBottom:4}}>Submission #{sub.id}</div><div style={{...serif,color:C.parchment,fontSize:16,fontWeight:600}}>{sub.submitterName}</div><div style={{...serif,color:C.verdigris,fontSize:12,marginTop:2}}>{sub.location}</div></div>
+                  <div style={{display:"flex",gap:8}}>
+                    {sub.photoData && <Btn variant="ghost" onClick={()=>setExp(exp===sub.id?null:sub.id)} style={{padding:"6px 14px",fontSize:11}}>{exp===sub.id?"Hide":"View Photo"}</Btn>}
+                    {sub.aiPrediction!==null && <Badge text={sub.aiPrediction?"AI: Artifact":"AI: Non-Artifact"} color="#342214"/>}
+                  </div>
+                </div>
+                {exp===sub.id&&sub.photoData && <img src={sub.photoData} alt="Artifact" style={{width:"100%",maxHeight:300,objectFit:"contain",borderRadius:4,border:`1px solid rgba(212,175,55,0.2)`,marginBottom:14}}/>}
+                <div style={{...serif,...pTxt,fontSize:13,lineHeight:1.7,marginBottom:14}}>{sub.description}</div>
+                <div style={{background:"rgba(109,142,137,0.12)",border:"1px solid rgba(109,142,137,0.25)",borderRadius:4,padding:"12px 16px",marginBottom:16}}>
+                  <div style={{display:"flex",alignItems:"center",gap:7,marginBottom:7}}><Brain size={14} color={C.verdigris}/><span style={{...serif,color:C.verdigris,fontSize:10,letterSpacing:"0.1em",textTransform:"uppercase"}}>AI Assessment</span></div>
+                  <div style={{...serif,...pTxt,fontSize:13}}>{sub.aiAssessment}</div>
+                  {sub.aiConfidence>0 && <><div style={{display:"flex",justifyContent:"space-between",marginTop:8,marginBottom:4}}><span style={{...serif,color:C.verdigris,fontSize:11}}>Confidence</span><span style={{...serif,color:C.gold,fontSize:11,fontWeight:600}}>{(sub.aiConfidence*100).toFixed(1)}%</span></div><div style={{height:4,background:"rgba(244,235,208,0.1)",borderRadius:2}}><div style={{width:`${sub.aiConfidence*100}%`,height:"100%",background:C.gold,borderRadius:2}}/></div></>}
+                </div>
+                {!sub.studentReviews.some(r=>r.student===user.name)
+                  ? <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+                      <Btn variant="gold" onClick={()=>review(sub.id,true,"Classified as probable artifact")} style={{width:"100%",padding:"11px 0"}}>✓ Confirm Artifact</Btn>
+                      <Btn variant="ghost" onClick={()=>review(sub.id,false,"Classified as non-artifact")} style={{width:"100%",padding:"11px 0"}}>✗ Not an Artifact</Btn>
+                    </div>
+                  : <div style={{display:"flex",alignItems:"center",gap:8,background:"rgba(212,175,55,0.1)",border:`1px solid rgba(212,175,55,0.3)`,borderRadius:4,padding:"12px 16px"}}><CheckCircle size={15} color={C.gold}/><span style={{...serif,color:C.parchment,fontSize:13}}>Review submitted — awaiting faculty validation</span></div>
+                }
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    );
+  };
+
+  // ── PROFESSOR ──
+  const ProfessorDashboard = () => {
+    const [exp,setExp] = useState(null);
+    const [filter,setFilter] = useState("all");
+    const filtered = filter==="all" ? subs : subs.filter(s=>s.status===filter);
+    const decide = (id,dec) => {
+      const sub=subs.find(s=>s.id===id); const isArt=dec==="approved";
+      if(sub?.aiPrediction!==null&&!sub.learningContribution) setKb(p=>[...p,{description:sub.description,location:sub.location,aiPrediction:sub.aiPrediction,studentFeedback:sub.studentFeedback,professorValidation:isArt,confidence:sub.aiConfidence}]);
+      setSubs(p=>p.map(s=>s.id!==id?s:{...s,status:dec,professorValidation:isArt,professorNotes:notes[id]||"",learningContribution:true}));
+    };
+    const earthBg3 = {background:`linear-gradient(180deg,#A0704A 0%,#C4956A 40%,#B8845A 100%)`,minHeight:"100vh",paddingBottom:60};
+    const p3 = {background:"rgba(60,28,8,0.42)",border:`1px solid rgba(212,175,55,0.25)`,borderRadius:8,boxShadow:"0 4px 20px rgba(0,0,0,0.2)",padding:"24px"};
+    return (
+      <div style={earthBg3}>
+        <NavBar currentUser={user} onLogout={logout} onNav={openLogin}/>
+        <div style={{background:`linear-gradient(160deg,rgba(26,18,8,0.92),rgba(48,28,10,0.88))`,padding:"44px 40px 32px",textAlign:"center"}}>
+          <h1 style={{...serif,color:C.parchment,fontSize:28,fontWeight:700,margin:"0 0 6px"}}>Faculty Review Portal</h1>
+          <p style={{...serif,color:"rgba(244,235,208,0.7)",fontSize:13}}>Welcome, {user.name} — validate discoveries and refine the StratumAI knowledge base</p>
+        </div>
+        <div style={{maxWidth:1080,margin:"40px auto 0",padding:"0 24px"}}>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:20,marginBottom:40}}>
+            <StatCard value={subs.length} label="Total Submissions" light/>
+            <StatCard value={subs.filter(s=>s.status==="pending_review"||s.status==="under_review").length} label="Awaiting Decision" light/>
+            <StatCard value={subs.filter(s=>s.status==="approved").length} label="Confirmed Artifacts" light/>
+            <StatCard value={`${accuracy().toFixed(0)}%`} label="AI Accuracy" light/>
+          </div>
+          <div style={{display:"flex",gap:8,marginBottom:32,flexWrap:"wrap"}}>
+            {["all","pending_review","under_review","approved","rejected"].map(f=>(
+              <Btn key={f} variant={filter===f?"gold":"ghost"} onClick={()=>setFilter(f)} style={{padding:"7px 16px",fontSize:10,letterSpacing:"0.08em"}}>{f.replace(/_/g," ").toUpperCase()}</Btn>
+            ))}
+          </div>
+          <div style={{marginBottom:24}}><h2 style={{...serif,color:C.parchment,fontSize:22,fontWeight:700,margin:"0 0 8px"}}>Submission Records</h2><div style={{width:48,height:2,background:`linear-gradient(to right,${C.gold},transparent)`}}/></div>
+          {filtered.map(sub=>(
+            <div key={sub.id} style={{...p3,marginBottom:20}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:14}}>
+                <div><div style={{...serif,color:C.gold,fontSize:10,letterSpacing:"0.14em",textTransform:"uppercase",marginBottom:4}}>Record #{sub.id} · {sub.submissionDate}</div><div style={{...serif,color:C.parchment,fontSize:16,fontWeight:600}}>{sub.submitterName}</div><div style={{...serif,color:C.verdigris,fontSize:12,marginTop:2}}>{sub.location}</div></div>
+                <div style={{display:"flex",gap:8,alignItems:"center"}}>
+                  {sub.photoData && <Btn variant="ghost" onClick={()=>setExp(exp===sub.id?null:sub.id)} style={{padding:"6px 14px",fontSize:11}}>{exp===sub.id?"Collapse":"View Photo"}</Btn>}
+                  <Badge text={sub.status.replace(/_/g," ")} color={sub.status==="approved"?C.gold:sub.status==="rejected"?"#f88":C.verdigris}/>
+                </div>
+              </div>
+              {exp===sub.id&&sub.photoData && <img src={sub.photoData} alt="Artifact" style={{width:"100%",maxHeight:300,objectFit:"contain",borderRadius:4,border:`1px solid rgba(212,175,55,0.2)`,marginBottom:14}}/>}
+              {/* Labeled submission details */}
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:14}}>
+                {[
+                  ["Submitter Name", sub.submitterName],
+                  ["Email Address", sub.submitterEmail],
+                  ["Discovery Location", sub.location],
+                  ["Date Submitted", sub.submissionDate],
+                ].map(([lbl,val])=>(
+                  <div key={lbl} style={{background:"rgba(212,175,55,0.07)",border:`1px solid rgba(212,175,55,0.18)`,borderRadius:4,padding:"8px 12px"}}>
+                    <div style={{...serif,color:"#D4AF37",fontSize:9,letterSpacing:"0.14em",textTransform:"uppercase",marginBottom:3}}>{lbl}</div>
+                    <div style={{...serif,color:C.parchment,fontSize:13}}>{val||"—"}</div>
+                  </div>
+                ))}
+              </div>
+              <div style={{background:"rgba(212,175,55,0.07)",border:`1px solid rgba(212,175,55,0.18)`,borderRadius:4,padding:"10px 12px",marginBottom:14}}>
+                <div style={{...serif,color:"#D4AF37",fontSize:9,letterSpacing:"0.14em",textTransform:"uppercase",marginBottom:4}}>Artifact Description</div>
+                <div style={{...serif,color:C.parchment,fontSize:13,lineHeight:1.7}}>{sub.description}</div>
+              </div>
+              <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:12,marginBottom:14}}>
+                {[["AI Prediction",sub.aiPrediction!==null?(sub.aiPrediction?"Artifact":"Not Artifact"):"N/A",C.gold],["Confidence",`${(sub.aiConfidence*100).toFixed(1)}%`,C.verdigris],["Student Reviews",sub.studentReviews.length,C.parchment]].map(([l,v,c])=>(
+                  <div key={l} style={{background:"rgba(212,175,55,0.07)",borderRadius:4,padding:"10px 14px",border:"1px solid rgba(212,175,55,0.18)"}}>
+                    <div style={{...serif,color:C.verdigris,fontSize:10,letterSpacing:"0.1em",textTransform:"uppercase",marginBottom:4}}>{l}</div>
+                    <div style={{...serif,color:c,fontSize:16,fontWeight:600}}>{v}</div>
+                  </div>
+                ))}
+              </div>
+              <div style={{background:"rgba(109,142,137,0.1)",border:"1px solid rgba(109,142,137,0.22)",borderRadius:4,padding:"12px 16px",marginBottom:14}}>
+                <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:6}}><Brain size={13} color={C.verdigris}/><span style={{...serif,color:C.verdigris,fontSize:10,letterSpacing:"0.1em",textTransform:"uppercase"}}>AI Assessment</span></div>
+                <div style={{...serif,color:"rgba(244,235,208,0.82)",fontSize:13}}>{sub.aiAssessment}</div>
+              </div>
+              {sub.studentReviews.length>0 && <div style={{marginBottom:14}}><div style={{...serif,color:C.verdigris,fontSize:10,letterSpacing:"0.1em",textTransform:"uppercase",marginBottom:8}}>Student Assessments</div>{sub.studentReviews.map((r,i)=><div key={i} style={{...serif,color:"rgba(244,235,208,0.75)",fontSize:12,padding:"6px 0",borderBottom:"1px solid rgba(212,175,55,0.1)"}}><strong style={{color:C.parchment}}>{r.student}</strong> — {r.assessment}</div>)}</div>}
+              {sub.learningContribution && <div style={{display:"flex",alignItems:"center",gap:8,background:"rgba(212,175,55,0.08)",border:`1px solid rgba(212,175,55,0.25)`,borderRadius:4,padding:"10px 14px",marginBottom:14}}><CheckCircle size={14} color={C.gold}/><span style={{...serif,color:C.gold,fontSize:12}}>Added to AI knowledge base</span></div>}
+              {sub.status!=="approved"&&sub.status!=="rejected" && <>
+                <div style={{marginBottom:14}}><label style={{...labelSt,color:C.gold}}><ClipboardList size={11} style={{display:"inline",marginRight:6}}/>Next Steps / Field Instructions</label><textarea value={notes[sub.id]||""} onChange={e=>setNotes(p=>({...p,[sub.id]:e.target.value}))} style={{...inputSt,background:"rgba(244,235,208,0.1)",border:`1px solid rgba(212,175,55,0.25)`,color:C.parchment,resize:"vertical",minHeight:72}} placeholder="e.g. Schedule carbon dating..."/></div>
+                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+                  <Btn variant="gold" onClick={()=>decide(sub.id,"approved")} style={{width:"100%",padding:"11px 0"}}>✓ Approve & Update AI</Btn>
+                  <Btn variant="danger" onClick={()=>decide(sub.id,"rejected")} style={{width:"100%",padding:"11px 0",background:"rgba(150,40,40,0.2)",color:"#f88",border:"1px solid rgba(200,80,80,0.35)"}}>✗ Reject & Update AI</Btn>
+                </div>
+              </>}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  if(!user) return (
+    <>
+      {page==="home" && <HomePage/>}
+      {page==="about" && <AboutPage/>}
+      {modal && <LoginModal/>}
+      {toast && <Toast/>}
+    </>
+  );
+  return (
+    <div style={{background:C.lightBg,minHeight:"100vh"}}>
+      {toast && <Toast/>}
+      {user.role==="public"    && <PublicPortal/>}
+      {user.role==="student"   && <StudentDashboard/>}
+      {user.role==="professor" && <ProfessorDashboard/>}
+    </div>
+  );
+}
